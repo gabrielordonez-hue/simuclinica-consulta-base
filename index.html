@@ -249,38 +249,74 @@
     const headerCaseSelector = document.getElementById('headerCaseSelector');
 
     // ==========================================
-    // CARGA DE BIBLIOTECA DESDE /casos/catalogo.json
+    // CARGA DE BIBLIOTECA (GITHUB + SUPABASE)
     // ==========================================
+    let supabaseCasesMap = {};
+
     async function loadCatalog() {
+      let combinedItems = [];
+
+      // 1. Cargar casos base desde GitHub
       try {
         const res = await fetch('casos/catalogo.json');
-        if (!res.ok) throw new Error('No se encontró catalogo.json');
-        catalogList = await res.json();
-
-        const optionsHtml = catalogList
-          .map(item => `<option value="${item.archivo}">${escapeHtml(item.titulo)}</option>`)
-          .join('');
-
-        modalCaseSelector.innerHTML = optionsHtml;
-        headerCaseSelector.innerHTML = optionsHtml;
-
-        // Soporte para enlace directo por parámetro ?caso=CONS-EXT-002
-        const urlParams = new URLSearchParams(window.location.search);
-        const requestedId = urlParams.get('caso');
-        const matched = catalogList.find(c => c.id.toLowerCase() === requestedId?.toLowerCase());
-
-        const initialFile = matched ? matched.archivo : catalogList[0]?.archivo;
-        if (initialFile) {
-          modalCaseSelector.value = initialFile;
-          headerCaseSelector.value = initialFile;
-          await loadCaseFromLibrary(initialFile, false);
+        if (res.ok) {
+          const localCatalog = await res.json();
+          combinedItems = localCatalog.map(item => ({
+            id: item.id,
+            titulo: item.titulo,
+            value: item.archivo
+          }));
         }
       } catch (err) {
-        console.warn('Usando caso por defecto:', err.message);
+        console.warn('No se encontró catalogo.json local:', err.message);
+      }
+
+      // 2. Cargar casos dinámicos publicados en Supabase
+      try {
+        const sbRes = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'get_cases' })
+        });
+        if (sbRes.ok) {
+          const sbData = await sbRes.json();
+          (sbData.cases || []).forEach(row => {
+            supabaseCasesMap[row.id] = row.datos_json;
+            combinedItems.push({
+              id: row.id,
+              titulo: row.titulo,
+              value: `supabase:${row.id}`
+            });
+          });
+        }
+      } catch (err) {
+        console.warn('No se pudieron cargar casos de Supabase:', err.message);
+      }
+
+      if (combinedItems.length === 0) {
         const fallbackOpt = `<option value="default">Caso 01 - Carlos Mendoza</option>`;
         modalCaseSelector.innerHTML = fallbackOpt;
         headerCaseSelector.innerHTML = fallbackOpt;
+        return;
       }
+
+      catalogList = combinedItems;
+      const optionsHtml = combinedItems
+        .map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.titulo)}</option>`)
+        .join('');
+
+      modalCaseSelector.innerHTML = optionsHtml;
+      headerCaseSelector.innerHTML = optionsHtml;
+
+      // Soporte para enlace directo por parámetro ?caso=CONS-EXT-003
+      const urlParams = new URLSearchParams(window.location.search);
+      const requestedId = urlParams.get('caso');
+      const matched = combinedItems.find(c => c.id.toLowerCase() === requestedId?.toLowerCase());
+
+      const initialValue = matched ? matched.value : combinedItems[0].value;
+      modalCaseSelector.value = initialValue;
+      headerCaseSelector.value = initialValue;
+      await loadCaseFromLibrary(initialValue, false);
     }
 
     async function loadCaseFromLibrary(filePath, autoStart = true) {
@@ -289,6 +325,23 @@
         if (autoStart) initSimulation();
         return;
       }
+
+      // Si proviene de Supabase, leer directamente de memoria
+      if (filePath.startsWith('supabase:')) {
+        const sbId = filePath.replace('supabase:', '');
+        const sbCase = supabaseCasesMap[sbId];
+        if (!sbCase) {
+          alert('No se encontró el caso en Supabase.');
+          return;
+        }
+        activeCase = structuredClone(sbCase);
+        modalCaseSelector.value = filePath;
+        headerCaseSelector.value = filePath;
+        if (autoStart) initSimulation();
+        return;
+      }
+
+      // Si proviene de GitHub (/casos/*.json)
       try {
         const res = await fetch(filePath);
         if (!res.ok) throw new Error(`No se pudo cargar ${filePath}`);
