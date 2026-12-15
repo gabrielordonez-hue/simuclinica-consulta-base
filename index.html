@@ -14,6 +14,10 @@
       body { background: white !important; }
       #debriefingModal { position: static !important; background: white !important; padding: 0 !important; }
       #debriefingCard { box-shadow: none !important; max-height: none !important; width: 100% !important; max-width: 100% !important; }
+      #debriefContent table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.85rem; }
+#debriefContent th { background-color: #f1f5f9; color: #0f172a; font-weight: 700; text-align: left; padding: 0.65rem; border: 1px solid #cbd5e1; }
+#debriefContent td { padding: 0.65rem; border: 1px solid #cbd5e1; vertical-align: top; }
+#debriefContent tr:nth-child(even) td { background-color: #f8fafc; }
     }
   </style>
 </head>
@@ -427,12 +431,19 @@
         speakSegments(segments);
       }
 
-      if (hasEndTag || currentPhase === 4) {
+     if (hasEndTag || currentPhase === 4) {
         isFinished = true;
         stopTimer();
         userInput.disabled = true;
         sendBtn.disabled = true;
-        setTimeout(() => triggerDebriefing(false), 1800);
+
+        const notice = document.createElement('div');
+        notice.className = 'text-center text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-xl py-2.5 px-4 my-2';
+        notice.textContent = '✅ Consulta finalizada. Tómate 10 segundos para leer la despedida del paciente antes de abrir el Debriefing...';
+        chatContainer.appendChild(notice);
+        scrollToBottom();
+
+        setTimeout(() => triggerDebriefing(false), 10000);
       }
     }
 
