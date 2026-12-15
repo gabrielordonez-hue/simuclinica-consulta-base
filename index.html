@@ -171,7 +171,7 @@
     // ==========================================
     const FALLBACK_CASE = {
       id: "CONS-EXT-001",
-      titulo: "Consulta Externa - Epigastralgia / Dispepsia",
+      titulo: "Caso 01 - Carlos Mendoza",
       configuracion_flujo: {
         max_turnos_sugeridos: 18,
         palabras_clave_transicion: {
@@ -277,7 +277,7 @@
         }
       } catch (err) {
         console.warn('Usando caso por defecto:', err.message);
-        const fallbackOpt = `<option value="default">01. Epigastralgia / Dispepsia (Carlos Mendoza)</option>`;
+        const fallbackOpt = `<option value="default">Caso 01 - Carlos Mendoza</option>`;
         modalCaseSelector.innerHTML = fallbackOpt;
         headerCaseSelector.innerHTML = fallbackOpt;
       }
