@@ -1,12 +1,12 @@
 [
   {
     "id": "CONS-EXT-001",
-    "titulo": "01. Epigastralgia / Dispepsia (Carlos Mendoza)",
+    "titulo": "Caso 01 - Carlos Mendoza",
     "archivo": "casos/cons-ext-001.json"
   },
   {
     "id": "CONS-EXT-002",
-    "titulo": "02. Cefalea Tensional (Laura Gómez)",
+    "titulo": "Caso 02 - Laura Gómez",
     "archivo": "casos/cons-ext-002.json"
   }
 ]
