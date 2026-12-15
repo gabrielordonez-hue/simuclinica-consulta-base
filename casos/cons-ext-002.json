@@ -1,6 +1,6 @@
 {
   "id": "CONS-EXT-002",
-  "titulo": "Consulta Externa - Cefalea Tensional",
+  "titulo": "Caso 02 - Laura Gómez",
   "configuracion_flujo": {
     "max_turnos_sugeridos": 18,
     "palabras_clave_transicion": {
