@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimuClínica UAG — Portal Docente</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
+
+  <!-- PANTALLA DE ACCESO DOCENTE -->
+  <div id="loginBox" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-8">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold text-lg">UAG</div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Portal Docente</h1>
+          <p class="text-xs text-slate-500">SimuClínica • Laboratorio de Simulación</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-600 mb-4">Ingresa la clave institucional para gestionar casos clínicos y revisar expedientes de prácticas.</p>
+      <input id="adminPassInput" type="password" placeholder="Contraseña docente"
+        class="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-teal-600"
+        onkeydown="if(event.key==='Enter') loginAdmin()" />
+      <p id="loginError" class="text-xs text-red-600 mb-3 hidden"></p>
+      <button onclick="loginAdmin()" id="btnLogin"
+        class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-3 rounded-xl text-sm transition">
+        Ingresar al Panel
+      </button>
+      <div class="mt-4 text-center">
+        <a href="/" class="text-xs text-slate-500 hover:text-teal-700">← Volver al simulador de alumnos</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL PRINCIPAL -->
+  <div id="dashboardBox" class="hidden max-w-7xl mx-auto p-4 md:p-6">
+    <!-- Header -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold">UAG</div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900">SimuClínica — Gestión Académica</h1>
+          <p class="text-xs text-slate-500">Creación de casos con IA y auditoría de debriefing</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="switchTab('results')" id="tabResultsBtn"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-teal-700 text-white transition">
+          Bitácora de Alumnos
+        </button>
+        <button onclick="switchTab('creator')" id="tabCreatorBtn"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          + Crear / Gestionar Casos
+        </button>
+        <a href="/" class="px-3 py-2 rounded-xl text-xs font-medium border border-slate-300 text-slate-600 hover:bg-slate-50">
+          Ver Simulador
+        </a>
+      </div>
+    </header>
+
+    <!-- PESTAÑA 1: BITÁCORA DE RESULTADOS -->
+    <section id="tabResults" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 flex-1">
+          <input id="filterSearch" type="text" oninput="renderResultsTable()"
+            placeholder="Filtrar por alumno, matrícula, grupo o diagnóstico..."
+            class="border border-slate-300 rounded-xl px-3 py-2 text-sm w-full md:w-80 focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          <select id="filterCase" onchange="renderResultsTable()"
+            class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+            <option value="">Todos los casos clínicos</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadDashboardData()"
+            class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+            Actualizar
+          </button>
+          <button onclick="exportCSV()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white">
+            Descargar Excel (CSV)
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <th class="p-3">Fecha</th>
+                <th class="p-3">Alumno / Matrícula</th>
+                <th class="p-3">Caso</th>
+                <th class="p-3">Fases / Turnos</th>
+                <th class="p-3">Diagnóstico Emitido</th>
+                <th class="p-3">Áreas de Oportunidad</th>
+                <th class="p-3 text-right">Expediente</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody" class="divide-y divide-slate-100">
+              <tr><td colspan="7" class="p-6 text-center text-slate-400">Cargando registros...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: CREADOR Y GESTOR DE CASOS -->
+    <section id="tabCreator" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Columna Izquierda: Asistente IA -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <h2 class="text-base font-bold text-slate-900">1. Generar Caso Clínico con IA</h2>
+        <p class="text-xs text-slate-500">Pega tu guion clínico en texto libre (datos del paciente, síntomas, signos vitales, exploración, diagnóstico y tratamiento). La IA lo estructurará sin spoilers.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre del Docente</label>
+            <input id="docenteName" type="text" placeholder="Dr. Juan Pérez"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ID Sugerido</label>
+            <input id="suggestedId" type="text" value="CONS-EXT-003"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Guion Clínico del Caso</label>
+          <textarea id="rawCaseInput" rows="8"
+            placeholder="Ejemplo: Paciente femenino de 34 años, maestra, acude por dolor epigástrico ardoroso de 3 semanas..."
+            class="w-full border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+        </div>
+
+        <button onclick="generateCaseWithAI()" id="btnGenerateAI"
+          class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+          Estructurar Caso con IA
+        </button>
+
+        <div id="previewBox" class="hidden space-y-3 pt-3 border-t border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-teal-800 uppercase">Vista Previa JSON (Editable)</span>
+            <span class="text-xs text-slate-400">Verifica que el título no revele el diagnóstico</span>
+          </div>
+          <textarea id="jsonPreviewEditor" rows="10"
+            class="w-full font-mono text-xs bg-slate-900 text-emerald-300 rounded-xl p-3"></textarea>
+          <button onclick="publishCaseToSupabase()" id="btnPublishCase"
+            class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+            Publicar Caso en el Simulador
+          </button>
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Casos publicados en Supabase -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <h2 class="text-base font-bold text-slate-900">2. Biblioteca Dinámica Publicada</h2>
+        <p class="text-xs text-slate-500">Estos casos aparecen automáticamente en el menú desplegable de los estudiantes junto con los casos base.</p>
+        <div id="publishedCasesList" class="space-y-3">
+          <p class="text-sm text-slate-400">Aún no hay casos adicionales publicados.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL PARA VER REPORTE COMPLETO -->
+  <div id="reportModal" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-teal-800 text-white p-4 flex items-center justify-between">
+        <div>
+          <h3 id="modalStudentTitle" class="font-bold text-base">Reporte de Debriefing</h3>
+          <p id="modalStudentSub" class="text-xs text-teal-100"></p>
+        </div>
+        <button onclick="document.getElementById('reportModal').classList.add('hidden')"
+          class="bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg text-xs font-semibold">Cerrar</button>
+      </div>
+      <div id="modalReportBody" class="p-6 overflow-y-auto prose prose-sm max-w-none text-slate-700"></div>
+    </div>
+  </div>
+
+  <script>
+    let adminPassword = '';
+    let allResults = [];
+    let allCases = [];
+
+    async function loginAdmin() {
+      const pass = document.getElementById('adminPassInput').value.trim();
+      if (!pass) return;
+      const btn = document.getElementById('btnLogin');
+      const errEl = document.getElementById('loginError');
+      btn.disabled = true;
+      btn.textContent = 'Verificando...';
+      errEl.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'get_results', password: pass })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Acceso denegado');
+
+        adminPassword = pass;
+        allResults = data.results || [];
+        allCases = data.cases || [];
+        document.getElementById('loginBox').classList.add('hidden');
+        document.getElementById('dashboardBox').classList.remove('hidden');
+        populateCaseFilter();
+        renderResultsTable();
+        renderPublishedCases();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ingresar al Panel';
+      }
+    }
+
+    async function loadDashboardData() {
+      const res = await fetch('/api/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'get_results', password: adminPassword })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        allResults = data.results || [];
+        allCases = data.cases || [];
+        populateCaseFilter();
+        renderResultsTable();
+        renderPublishedCases();
+      }
+    }
+
+    function switchTab(tab) {
+      const isResults = tab === 'results';
+      document.getElementById('tabResults').classList.toggle('hidden', !isResults);
+      document.getElementById('tabCreator').classList.toggle('hidden', isResults);
+      document.getElementById('tabResultsBtn').className = isResults
+        ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-teal-700 text-white transition'
+        : 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      document.getElementById('tabCreatorBtn').className = !isResults
+        ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-teal-700 text-white transition'
+        : 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+    }
+
+    function populateCaseFilter() {
+      const sel = document.getElementById('filterCase');
+      const uniqueCases = [...new Set(allResults.map(r => r.caso_titulo))];
+      sel.innerHTML = '<option value="">Todos los casos clínicos</option>' +
+        uniqueCases.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function renderResultsTable() {
+      const q = document.getElementById('filterSearch').value.toLowerCase();
+      const caseFilter = document.getElementById('filterCase').value;
+      const tbody = document.getElementById('resultsTableBody');
+
+      const filtered = allResults.filter(r => {
+        const matchText = `${r.alumno_nombre} ${r.alumno_matricula} ${r.diagnostico_emitido}`.toLowerCase().includes(q);
+        const matchCase = !caseFilter || r.caso_titulo === caseFilter;
+        return matchText && matchCase;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400">No hay registros que coincidan con el filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((r, idx) => {
+        const dateStr = new Date(r.fecha).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+        const badge = r.cierre_anticipado
+          ? '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800">Anticipado</span>'
+          : (r.diagnostico_correcto
+            ? '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800">Acertado</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-xs bg-rose-100 text-rose-800">Revisar</span>');
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 text-xs text-slate-500 whitespace-nowrap">${dateStr}</td>
+            <td class="p-3">
+              <div class="font-semibold text-slate-800">${r.alumno_nombre}</div>
+              <div class="text-xs text-slate-500">${r.alumno_matricula}</div>
+            </td>
+            <td class="p-3 text-xs font-medium text-slate-700">${r.caso_titulo}</td>
+            <td class="p-3 text-xs text-slate-600">
+              <div>Fases: ${r.fases_completadas || '-'}</div>
+              <div class="text-slate-400">${r.turnos} turnos • ${r.duracion || ''}</div>
+            </td>
+            <td class="p-3 text-xs">
+              <div class="font-medium text-slate-800 mb-1">${r.diagnostico_emitido || 'No emitido'}</div>
+              ${badge}
+            </td>
+            <td class="p-3 text-xs text-slate-600 max-w-xs">${r.areas_oportunidad || '-'}</td>
+            <td class="p-3 text-right">
+              <button onclick="openReportModal(${idx})"
+                class="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 text-xs font-semibold">
+                Ver Reporte
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      window._filteredResults = filtered;
+    }
+
+    function openReportModal(idx) {
+      const r = window._filteredResults[idx];
+      if (!r) return;
+      document.getElementById('modalStudentTitle').textContent = `${r.alumno_nombre} (${r.alumno_matricula})`;
+      document.getElementById('modalStudentSub').textContent = `${r.caso_titulo} • Diagnóstico emitido: ${r.diagnostico_emitido}`;
+      document.getElementById('modalReportBody').innerHTML = marked.parse(r.reporte_completo_md || 'Sin contenido.');
+      document.getElementById('reportModal').classList.remove('hidden');
+    }
+
+    function exportCSV() {
+      const rows = window._filteredResults || allResults;
+      if (!rows.length) return alert('No hay registros para exportar.');
+      const headers = ['Fecha', 'Alumno', 'Matricula_Grupo', 'Caso', 'Duracion', 'Turnos', 'Fases', 'Cierre_Anticipado', 'Diagnostico_Emitido', 'Diagnostico_Correcto', 'Plan_Terapeutico', 'Fortalezas', 'Areas_Oportunidad'];
+      const csvLines = [headers.join(',')];
+      rows.forEach(r => {
+        const vals = [
+          new Date(r.fecha).toLocaleString('es-MX'),
+          r.alumno_nombre,
+          r.alumno_matricula,
+          r.caso_titulo,
+          r.duracion,
+          r.turnos,
+          r.fases_completadas,
+          r.cierre_anticipado ? 'Si' : 'No',
+          r.diagnostico_emitido,
+          r.diagnostico_correcto ? 'Si' : 'No',
+          r.plan_terapeutico,
+          r.fortalezas,
+          r.areas_oportunidad
+        ].map(v => `"${String(v || '').replace(/"/g, '""')}"`);
+        csvLines.push(vals.join(','));
+      });
+      const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Resultados_SimuClinica_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    async function generateCaseWithAI() {
+      const rawText = document.getElementById('rawCaseInput').value.trim();
+      const suggestedId = document.getElementById('suggestedId').value.trim();
+      if (!rawText) return alert('Escribe o pega primero el guion clínico del caso.');
+
+      const btn = document.getElementById('btnGenerateAI');
+      btn.disabled = true;
+      btn.textContent = 'Estructurando con IA...';
+
+      try {
+        const res = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'generate_case_json',
+            password: adminPassword,
+            rawCaseText: `ID sugerido: ${suggestedId}\n\n${rawText}`
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error generando JSON');
+
+        data.caseJson.creado_por = document.getElementById('docenteName').value.trim() || 'Docente UAG';
+        document.getElementById('jsonPreviewEditor').value = JSON.stringify(data.caseJson, null, 2);
+        document.getElementById('previewBox').classList.remove('hidden');
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Estructurar Caso con IA';
+      }
+    }
+
+    async function publishCaseToSupabase() {
+      const btn = document.getElementById('btnPublishCase');
+      try {
+        const parsed = JSON.parse(document.getElementById('jsonPreviewEditor').value);
+        btn.disabled = true;
+        btn.textContent = 'Publicando...';
+
+        const res = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_case',
+            password: adminPassword,
+            casePayload: parsed
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error guardando caso');
+
+        alert('¡Caso publicado! Ya está disponible en el simulador para los alumnos.');
+        document.getElementById('rawCaseInput').value = '';
+        document.getElementById('previewBox').classList.add('hidden');
+        loadDashboardData();
+      } catch (err) {
+        alert('Error al publicar: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Publicar Caso en el Simulador';
+      }
+    }
+
+    function renderPublishedCases() {
+      const container = document.getElementById('publishedCasesList');
+      if (!allCases.length) {
+        container.innerHTML = '<p class="text-sm text-slate-400">Aún no hay casos adicionales publicados en Supabase.</p>';
+        return;
+      }
+      container.innerHTML = allCases.map(c => `
+        <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-mono text-teal-700">${c.id}</div>
+            <div class="font-semibold text-sm text-slate-800">${c.titulo}</div>
+            <div class="text-xs text-slate-500">Creado por: ${c.creado_por || 'Docente'}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${c.activo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+            ${c.activo ? 'Activo' : 'Oculto'}
+          </span>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
