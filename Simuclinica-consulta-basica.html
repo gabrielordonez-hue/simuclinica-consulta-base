@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimuClínica Base - Consulta Externa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    .chat-scroll::-webkit-scrollbar { width: 6px; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      #debriefingModal { position: static !important; background: white !important; padding: 0 !important; }
+      #debriefingCard { box-shadow: none !important; max-height: none !important; width: 100% !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col font-sans">
+
+  <!-- Modal Inicial de Identificación del Alumno -->
+  <div id="studentModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-lg">SC</div>
+        <div>
+          <h2 class="font-bold text-slate-800 text-lg">Registro de Práctica Clínica</h2>
+          <p class="text-xs text-slate-500">Simulador de Consulta Externa</p>
+        </div>
+      </div>
+
+      <div class="space-y-3 pt-2">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo del estudiante</label>
+          <input type="text" id="studentNameInput" placeholder="Ej. Ana Sofía Ramírez" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Matrícula / Grupo</label>
+          <input type="text" id="studentIdInput" placeholder="Ej. 482910 - 5°A" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+      </div>
+
+      <button id="startSessionBtn" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+        Iniciar Consulta
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra Superior de Control -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm no-print">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-teal-600 text-white flex items-center justify-center font-bold text-lg">SC</div>
+      <div>
+        <h1 id="caseTitle" class="font-bold text-slate-800 text-sm md:text-base leading-tight">Cargando caso...</h1>
+        <p id="patientSubtitle" class="text-xs text-slate-500">Consulta Externa</p>
+      </div>
+    </div>
+
+    <!-- Indicadores de Fase, Tiempo, Turnos y Controles -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <span id="phaseBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+        Fase 1: Interrogatorio
+      </span>
+      <span id="timerBadge" class="px-2 py-1 rounded-md text-xs font-mono font-semibold bg-slate-100 text-slate-700" title="Duración de la consulta">
+        ⏱️ 00:00
+      </span>
+      <span id="turnBadge" class="px-2 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-600">
+        Turno: 0
+      </span>
+
+      <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-300 transition">
+        📂 Cargar JSON
+        <input type="file" id="jsonLoader" accept=".json" class="hidden" />
+      </label>
+
+      <button id="toggleAudioBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-300 transition" title="Activar/Silenciar voz">
+        🔊 Voz: ON
+      </button>
+
+      <button id="forceEndBtn" class="bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium px-3 py-1.5 rounded-lg border border-amber-300 transition" title="Cerrar sin revelar respuesta">
+        Caso Terminado
+      </button>
+
+      <button id="restartBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-300 transition">
+        ↻ Reiniciar
+      </button>
+    </div>
+  </header>
+
+  <!-- Guía rápida de flujo -->
+  <div class="bg-teal-50 border-b border-teal-100 px-4 py-1.5 text-xs text-teal-800 flex justify-between items-center no-print">
+    <span>💡 <strong>Flujo:</strong> Interrogatorio → Revisión/Signos → <em>"El diagnóstico es..."</em> → <em>"Le recetaré [fármaco] cada [horas]..."</em></span>
+    <span class="hidden md:inline text-teal-600">Escribe <strong>"caso terminado"</strong> para salir anticipadamente.</span>
+  </div>
+
+  <!-- Área de Conversación -->
+  <main id="chatContainer" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 chat-scroll max-w-4xl w-full mx-auto no-print">
+  </main>
+
+  <!-- Barra de Entrada (Doctor) -->
+  <footer id="inputFooter" class="bg-white border-t border-slate-200 p-3 md:p-4 no-print">
+    <div class="max-w-4xl mx-auto flex items-center gap-2">
+      <button id="micBtn" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition flex-shrink-0" title="Hablar por micrófono">
+        🎤
+      </button>
+      <input
+        type="text"
+        id="userInput"
+        placeholder="Escribe tu pregunta, solicitud a enfermería, diagnóstico o receta..."
+        class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+        autocomplete="off"
+      />
+      <button id="sendBtn" class="bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white font-medium px-5 py-2.5 rounded-xl text-sm transition flex-shrink-0">
+        Enviar
+      </button>
+    </div>
+  </footer>
+
+  <!-- Modal / Reporte Imprimible de Debriefing -->
+  <section id="debriefingModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div id="debriefingCard" class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-teal-700 text-white px-6 py-4 flex justify-between items-center">
+        <div>
+          <h2 class="font-bold text-lg">Reporte de Debriefing y Retroalimentación</h2>
+          <p id="debriefSubtitle" class="text-xs text-teal-100">Evaluación formativa de la simulación</p>
+        </div>
+        <div class="flex gap-2 no-print">
+          <button onclick="window.print()" class="bg-teal-600 hover:bg-teal-500 text-white text-xs px-3 py-1.5 rounded-lg border border-teal-400">
+            🖨️ Imprimir / PDF
+          </button>
+          <button id="closeDebriefBtn" class="bg-white text-teal-800 hover:bg-teal-50 text-xs font-semibold px-3 py-1.5 rounded-lg">
+            Nueva Práctica
+          </button>
+        </div>
+      </div>
+
+      <!-- Ficha de Identificación en el Reporte -->
+      <div id="debriefStudentBanner" class="bg-slate-50 border-b border-slate-200 px-6 py-2.5 text-xs text-slate-600 flex flex-wrap justify-between gap-2">
+        <span id="reportStudentName"><strong>Alumno:</strong> No registrado</span>
+        <span id="reportStudentId"><strong>Matrícula/Grupo:</strong> N/A</span>
+        <span id="reportDate"><strong>Fecha:</strong> --</span>
+      </div>
+
+      <div id="debriefContent" class="p-6 overflow-y-auto prose prose-slate max-w-none text-sm leading-relaxed">
+        <div class="flex items-center gap-3 text-slate-500">
+          <div class="animate-spin h-5 w-5 border-2 border-teal-600 border-t-transparent rounded-full"></div>
+          <span>Analizando desempeño clínico y secuencia de fases...</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // ==========================================
+    // CASO CLÍNICO POR DEFECTO (CONS-EXT-001)
+    // ==========================================
+    const DEFAULT_CASE = {
+      id: "CONS-EXT-001",
+      titulo: "Consulta Externa - Epigastralgia / Dispepsia",
+      configuracion_flujo: {
+        max_turnos_sugeridos: 18,
+        palabras_clave_transicion: {
+          a_exploracion: ["revisar", "explorar", "exploracion", "signos vitales", "palpar", "auscultar", "checar", "camilla", "presion", "temperatura", "enfermeria", "glucometria", "electrocardiograma"],
+          a_diagnostico: ["diagnostico es", "mi diagnostico", "lo que tiene es", "usted tiene", "padecimiento es", "parece ser", "impresion diagnostica", "se trata de"],
+          a_cierre_receta: ["recetar", "recetare", "voy a recetar", "le voy a dar", "le indicare", "va a tomar", "se tomara", "tomara", "cada 8", "cada 12", "cada 24", "por dias", "tratamiento sera", "indicaremos"]
+        }
+      },
+      paciente: {
+        nombre: "Carlos Mendoza",
+        edad: 42,
+        sexo: "Masculino",
+        ocupacion: "Contador",
+        estado_conciencia: "Alerta, orientado, cooperador",
+        estilo_comunicacion: "Cotidiano, respuestas breves (máximo 2-3 oraciones), sin tecnicismos médicos."
+      },
+      motivo_consulta: "Buenas tardes doctor. Vengo porque traigo un ardor en la boca del estómago desde hace como tres semanas y ya no se me quita.",
+      datos_clinicos: {
+        interrogatorio: {
+          padecimiento_actual: "Ardor tipo quemazón en el epigastrio que aparece unas 2 horas después de comer y a veces lo despierta en la madrugada. Mejora un rato al comer o tomar antiácidos de farmacia (Melox). Niega vómito con sangre, heces negras o pérdida de peso.",
+          antecedentes_personales: "Toma ibuprofeno 400 mg casi diario desde hace un mes por dolor de espalda. Toma 3 tazas de café al día y fuma 5 cigarros diarios. Niega alergias.",
+          antecedentes_familiares: "Padre hipertenso."
+        },
+        exploracion_fisica: {
+          signos_vitales: "TA 124/78 mmHg, FC 76 lpm, FR 16 rpm, Temp 36.6 °C, SatO2 98%",
+          aspecto_general: "Buen estado general, bien hidratado, sin palidez.",
+          abdomen: "Blando, depresible, dolor leve a la palpación profunda en epigastrio, sin rebote ni resistencia muscular, peristalsis normal.",
+          torax_cardiopulmonar: "Ruidos cardíacos rítmicos sin soplos, campos pulmonares limpios y bien ventilados."
+        }
+      },
+      criterios_debriefing: [
+        "Saludo, presentación y establecimiento de relación médico-paciente",
+        "Semiología del dolor (ubicación, tipo, horario, relación con alimentos, agravantes y atenuantes)",
+        "Interrogatorio de factores de riesgo (ingesta de AINEs/ibuprofeno, café, tabaco)",
+        "Descarte de datos de alarma (hematemesis, melena, pérdida de peso)",
+        "Solicitud de signos vitales y exploración física abdominal dirigida",
+        "Comunicación clara del diagnóstico y suspensión explícita del ibuprofeno",
+        "Prescripción farmacológica con posología clara y medidas higiénico-dietéticas"
+      ]
+    };
+
+    // ==========================================
+    // ESTADO DE LA SIMULACIÓN Y CRONÓMETRO
+    // ==========================================
+    let activeCase = structuredClone(DEFAULT_CASE);
+    let studentInfo = { name: "Estudiante", id: "Sin matrícula" };
+    let chatHistory = [];
+    let currentPhase = 1;
+    let visitedPhases = [1];
+    let turnCount = 0;
+    let isProcessing = false;
+    let isFinished = false;
+    let voiceEnabled = true;
+    let timerInterval = null;
+    let secondsElapsed = 0;
+
+    const PHASE_NAMES = {
+      1: { label: "Fase 1: Interrogatorio", color: "bg-blue-100 text-blue-800" },
+      2: { label: "Fase 2: Exploración Física", color: "bg-purple-100 text-purple-800" },
+      3: { label: "Fase 3: Diagnóstico y Plan", color: "bg-amber-100 text-amber-800" },
+      4: { label: "Fase 4: Cierre de Consulta", color: "bg-emerald-100 text-emerald-800" }
+    };
+
+    const chatContainer = document.getElementById('chatContainer');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const micBtn = document.getElementById('micBtn');
+    const phaseBadge = document.getElementById('phaseBadge');
+    const turnBadge = document.getElementById('turnBadge');
+    const timerBadge = document.getElementById('timerBadge');
+    const debriefingModal = document.getElementById('debriefingModal');
+    const debriefContent = document.getElementById('debriefContent');
+
+    // Normalizador sin acentos para tolerar dictado por voz y errores ortográficos
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[.!¡¿?,;:]/g, "")
+        .trim();
+    }
+
+    function formatTime(totalSec) {
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const secs = String(totalSec % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      secondsElapsed = 0;
+      timerBadge.textContent = "⏱️ 00:00";
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        timerBadge.textContent = `⏱️ ${formatTime(secondsElapsed)}`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    // Registro inicial del estudiante
+    document.getElementById('startSessionBtn').addEventListener('click', () => {
+      const nameVal = document.getElementById('studentNameInput').value.trim();
+      const idVal = document.getElementById('studentIdInput').value.trim();
+      studentInfo.name = nameVal || "Estudiante de Medicina";
+      studentInfo.id = idVal || "No registrada";
+      document.getElementById('studentModal').classList.add('hidden');
+      initSimulation();
+    });
+
+    function initSimulation() {
+      chatHistory = [];
+      currentPhase = 1;
+      visitedPhases = [1];
+      turnCount = 0;
+      isProcessing = false;
+      isFinished = false;
+      window.speechSynthesis?.cancel();
+
+      document.getElementById('caseTitle').textContent = activeCase.titulo;
+      document.getElementById('patientSubtitle').textContent =
+        `Paciente: ${activeCase.paciente.nombre} (${activeCase.paciente.edad} años, ${activeCase.paciente.sexo})`;
+
+      chatContainer.innerHTML = '';
+      debriefingModal.classList.add('hidden');
+      userInput.disabled = false;
+      sendBtn.disabled = false;
+      updatePhaseUI();
+      startTimer();
+
+      const initialMsg = `[ENFERMERIA] Pasa el paciente ${activeCase.paciente.nombre} a consulta externa.\n[PACIENTE] ${activeCase.motivo_consulta}`;
+      chatHistory.push({ role: 'model', text: initialMsg });
+      renderSimulatorMessage(initialMsg, false);
+    }
+
+    document.getElementById('jsonLoader').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed.paciente || !parsed.datos_clinicos || !parsed.motivo_consulta) {
+            alert("El archivo JSON no tiene la estructura válida de caso clínico.");
+            return;
+          }
+          activeCase = parsed;
+          initSimulation();
+        } catch (err) {
+          alert("Error al leer el JSON: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', initSimulation);
+    document.getElementById('closeDebriefBtn').addEventListener('click', initSimulation);
+    document.getElementById('forceEndBtn').addEventListener('click', () => {
+      if (!isFinished) triggerDebriefing(true);
+    });
+
+    document.getElementById('toggleAudioBtn').addEventListener('click', (e) => {
+      voiceEnabled = !voiceEnabled;
+      e.target.textContent = voiceEnabled ? '🔊 Voz: ON' : '🔇 Voz: OFF';
+      if (!voiceEnabled) window.speechSynthesis?.cancel();
+    });
+
+    // ==========================================
+    // DETECTOR DE FASES CON NORMALIZACIÓN DE VOZ
+    // ==========================================
+    function detectPhaseTransition(text) {
+      const clean = normalizeText(text);
+      const kw = activeCase.configuracion_flujo?.palabras_clave_transicion || DEFAULT_CASE.configuracion_flujo.palabras_clave_transicion;
+
+      const normExp = kw.a_exploracion.map(normalizeText);
+      const normDiag = kw.a_diagnostico.map(normalizeText);
+      const normCierre = kw.a_cierre_receta.map(normalizeText);
+
+      if (normCierre.some(word => clean.includes(word))) {
+        currentPhase = 4;
+      } else if (normDiag.some(word => clean.includes(word)) && currentPhase < 3) {
+        currentPhase = 3;
+      } else if (normExp.some(word => clean.includes(word)) && currentPhase < 2) {
+        currentPhase = 2;
+      }
+
+      if (!visitedPhases.includes(currentPhase)) {
+        visitedPhases.push(currentPhase);
+      }
+      updatePhaseUI();
+    }
+
+    function updatePhaseUI() {
+      const info = PHASE_NAMES[currentPhase] || PHASE_NAMES[1];
+      phaseBadge.textContent = info.label;
+      phaseBadge.className = `px-2.5 py-1 rounded-full text-xs font-semibold ${info.color}`;
+      turnBadge.textContent = `Turno: ${turnCount}`;
+    }
+
+    // ==========================================
+    // RENDERIZADO DE MENSAJES (DOBLE PERSONAJE)
+    // ==========================================
+    function appendUserMessage(text) {
+      const div = document.createElement('div');
+      div.className = 'flex justify-end';
+      div.innerHTML = `
+        <div class="bg-teal-600 text-white rounded-2xl rounded-tr-sm px-4 py-3 max-w-xl shadow-sm text-sm">
+          <div class="text-[11px] font-semibold text-teal-100 mb-0.5">👨‍⚕️ ${escapeHtml(studentInfo.name)}</div>
+          <p>${escapeHtml(text)}</p>
+        </div>
+      `;
+      chatContainer.appendChild(div);
+      scrollToBottom();
+    }
+
+    function renderSimulatorMessage(rawText, speak = true) {
+      const hasEndTag = rawText.includes('[FIN_CONSULTA]');
+      const cleanText = rawText.replace(/\[FIN_CONSULTA\]/g, '').trim();
+
+      const segments = [];
+      const regex = /\[(ENFERMERIA|PACIENTE)\]\s*([\s\S]*?)(?=\[(?:ENFERMERIA|PACIENTE)\]|$)/gi;
+      let match;
+
+      while ((match = regex.exec(cleanText)) !== null) {
+        segments.push({
+          speaker: match[1].toUpperCase(),
+          text: match[2].trim()
+        });
+      }
+
+      if (segments.length === 0 && cleanText) {
+        segments.push({ speaker: 'PACIENTE', text: cleanText });
+      }
+
+      segments.forEach(seg => {
+        if (!seg.text) return;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex justify-start';
+
+        if (seg.speaker === 'ENFERMERIA') {
+          wrapper.innerHTML = `
+            <div class="bg-indigo-50 border border-indigo-200 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-3 max-w-xl shadow-sm text-sm">
+              <div class="text-[11px] font-bold text-indigo-700 mb-0.5">🩺 Enfermería / Sistema</div>
+              <p>${escapeHtml(seg.text)}</p>
+            </div>
+          `;
+        } else {
+          wrapper.innerHTML = `
+            <div class="bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-3 max-w-xl shadow-sm text-sm">
+              <div class="text-[11px] font-bold text-slate-500 mb-0.5">🧑 ${escapeHtml(activeCase.paciente.nombre)} (Paciente)</div>
+              <p>${escapeHtml(seg.text)}</p>
+            </div>
+          `;
+        }
+        chatContainer.appendChild(wrapper);
+      });
+
+      scrollToBottom();
+
+      if (speak && voiceEnabled) {
+        speakSegments(segments);
+      }
+
+      if (hasEndTag || currentPhase === 4) {
+        isFinished = true;
+        stopTimer();
+        userInput.disabled = true;
+        sendBtn.disabled = true;
+        setTimeout(() => triggerDebriefing(false), 1800);
+      }
+    }
+
+    // ==========================================
+    // VOZ (TTS Y RECONOCIMIENTO)
+    // ==========================================
+    function speakSegments(segments) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+
+      const voices = window.speechSynthesis.getVoices();
+      const esVoices = voices.filter(v => v.lang.startsWith('es'));
+
+      segments.forEach(seg => {
+        const spokenText = seg.text.replace(/\[.*?\]/g, '').trim();
+        if (!spokenText) return;
+
+        const utter = new SpeechSynthesisUtterance(spokenText);
+        utter.lang = 'es-MX';
+        if (seg.speaker === 'ENFERMERIA') {
+          utter.pitch = 1.15;
+          utter.rate = 1.05;
+          if (esVoices[1]) utter.voice = esVoices[1];
+        } else {
+          utter.pitch = 0.95;
+          utter.rate = 1.0;
+          if (esVoices[0]) utter.voice = esVoices[0];
+        }
+        window.speechSynthesis.speak(utter);
+      });
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'es-MX';
+      recognition.interimResults = false;
+
+      micBtn.addEventListener('click', () => {
+        if (isProcessing || isFinished) return;
+        recognition.start();
+        micBtn.classList.add('bg-red-100', 'border-red-400', 'text-red-700');
+      });
+
+      recognition.onresult = (event) => {
+        userInput.value = event.results[0][0].transcript;
+        userInput.focus();
+      };
+
+      recognition.onend = () => {
+        micBtn.classList.remove('bg-red-100', 'border-red-400', 'text-red-700');
+      };
+    } else {
+      micBtn.style.display = 'none';
+    }
+
+    // ==========================================
+    // ENVÍO DE MENSAJES Y DEBRIEFING
+    // ==========================================
+    async function handleSend() {
+      const text = userInput.value.trim();
+      if (!text || isProcessing || isFinished) return;
+
+      // Comando exacto de cierre anticipado sin revelar respuesta
+      if (normalizeText(text) === 'caso terminado') {
+        userInput.value = '';
+        appendUserMessage(text);
+        chatHistory.push({ role: 'user', text: '[Cierre anticipado solicitado: caso terminado]' });
+        triggerDebriefing(true);
+        return;
+      }
+
+      isProcessing = true;
+      sendBtn.disabled = true;
+      userInput.value = '';
+      turnCount++;
+
+      appendUserMessage(text);
+      detectPhaseTransition(text);
+      chatHistory.push({ role: 'user', text });
+
+      const typingId = showTyping();
+
+      try {
+        const res = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'chat',
+            history: chatHistory,
+            caseData: activeCase,
+            currentPhase,
+            visitedPhases,
+            turnCount
+          })
+        });
+
+        const data = await res.json();
+        removeTyping(typingId);
+
+        if (!res.ok) throw new Error(data.error || 'Error en la respuesta');
+
+        chatHistory.push({ role: 'model', text: data.reply });
+        renderSimulatorMessage(data.reply, true);
+
+      } catch (err) {
+        removeTyping(typingId);
+        renderSimulatorMessage(`[ENFERMERIA] Error de conexión con el servidor: ${err.message}`, false);
+      } finally {
+        isProcessing = false;
+        if (!isFinished) {
+          sendBtn.disabled = false;
+          userInput.focus();
+        }
+      }
+    }
+
+    async function triggerDebriefing(forcedExit = false) {
+      isFinished = true;
+      stopTimer();
+      userInput.disabled = true;
+      sendBtn.disabled = true;
+      window.speechSynthesis?.cancel();
+
+      const elapsedFormatted = formatTime(secondsElapsed);
+      debriefingModal.classList.remove('hidden');
+
+      document.getElementById('reportStudentName').innerHTML = `<strong>Alumno:</strong> ${escapeHtml(studentInfo.name)}`;
+      document.getElementById('reportStudentId').innerHTML = `<strong>Matrícula/Grupo:</strong> ${escapeHtml(studentInfo.id)}`;
+      document.getElementById('reportDate').innerHTML = `<strong>Fecha:</strong> ${new Date().toLocaleString('es-MX')}`;
+
+      const statusLabel = forcedExit ? 'Cierre anticipado' : `Fases: ${visitedPhases.join(' → ')}`;
+      document.getElementById('debriefSubtitle').textContent =
+        `${activeCase.titulo} • Duración: ${elapsedFormatted} • ${turnCount} turnos • ${statusLabel}`;
+
+      try {
+        const res = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'debriefing',
+            history: chatHistory,
+            caseData: activeCase,
+            visitedPhases,
+            turnCount,
+            forcedExit,
+            elapsedTime: elapsedFormatted,
+            studentInfo
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al generar debriefing');
+
+        debriefContent.innerHTML = marked.parse(data.reply);
+      } catch (err) {
+        debriefContent.innerHTML = `<p class="text-red-600 font-semibold">No se pudo generar el debriefing: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    function showTyping() {
+      const id = 'typing-' + Date.now();
+      const div = document.createElement('div');
+      div.id = id;
+      div.className = 'text-xs text-slate-400 italic px-2';
+      div.textContent = 'Consultando al paciente / enfermería...';
+      chatContainer.appendChild(div);
+      scrollToBottom();
+      return id;
+    }
+
+    function removeTyping(id) {
+      document.getElementById(id)?.remove();
+    }
+
+    function scrollToBottom() {
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    sendBtn.addEventListener('click', handleSend);
+    userInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleSend();
+    });
+
+    window.speechSynthesis?.getVoices();
+  </script>
+</body>
+</html>
