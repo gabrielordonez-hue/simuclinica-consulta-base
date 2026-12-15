@@ -1,0 +1,43 @@
+{
+  "id": "CONS-EXT-002",
+  "titulo": "Consulta Externa - Cefalea Tensional",
+  "configuracion_flujo": {
+    "max_turnos_sugeridos": 18,
+    "palabras_clave_transicion": {
+      "a_exploracion": ["revisar", "explorar", "exploracion", "signos vitales", "palpar", "auscultar", "checar", "presion", "temperatura", "enfermeria", "neurologico", "reflejos", "pupilas"],
+      "a_diagnostico": ["diagnostico es", "mi diagnostico", "lo que tiene es", "usted tiene", "padecimiento es", "parece ser", "impresion diagnostica", "se trata de"],
+      "a_cierre_receta": ["recetar", "recetare", "voy a recetar", "le voy a dar", "le indicare", "va a tomar", "se tomara", "tomara", "cada 8", "cada 12", "cada 24", "por dias", "tratamiento sera", "indicaremos"]
+    }
+  },
+  "paciente": {
+    "nombre": "Laura Gómez",
+    "edad": 29,
+    "sexo": "Femenino",
+    "ocupacion": "Diseñadora gráfica",
+    "estado_conciencia": "Alerta, orientada, cooperadora",
+    "estilo_comunicacion": "Cotidiano, respuestas breves (máximo 2-3 oraciones), sin tecnicismos médicos."
+  },
+  "motivo_consulta": "Hola doctor. Vengo porque desde hace dos semanas me duele mucho la cabeza casi todas las tardes, como si trajera una banda apretándome.",
+  "datos_clinicos": {
+    "interrogatorio": {
+      "padecimiento_actual": "Dolor opresivo bilateral en región frontal y occipital, intensidad 6/10, inicia por la tarde tras jornadas frente a la computadora. No pulsa, no empeora al subir escaleras. Niega náuseas, vómito, fotofobia, fonofobia o alteraciones visuales.",
+      "antecedentes_personales": "Duerme 5 horas diarias por exceso de trabajo. Toma 2 tazas de café al día. Niega alergias o enfermedades crónicas.",
+      "antecedentes_familiares": "Madre con diabetes mellitus tipo 2."
+    },
+    "exploracion_fisica": {
+      "signos_vitales": "TA 118/74 mmHg, FC 72 lpm, FR 15 rpm, Temp 36.5 °C, SatO2 99%",
+      "aspecto_general": "Buen estado general, hidratada, fascies de cansancio leve.",
+      "cabeza_cuello": "Contractura y dolor leve a la palpación de músculos trapecios y musculatura pericraneal. Fondo de ojo normal.",
+      "neurologico": "Pares craneales íntegros, fuerza y sensibilidad conservadas, sin signos meníngeos."
+    }
+  },
+  "criterios_debriefing": [
+    "Saludo, presentación y rapport con la paciente",
+    "Semiología completa de la cefalea (ubicación, tipo opresivo, horario, intensidad)",
+    "Descarte intencionado de datos de alarma neurológicos y síntomas de migraña (náuseas, fotofobia, aura)",
+    "Indagación de factores desencadenantes (estrés laboral, higiene del sueño, postura)",
+    "Toma de signos vitales y exploración física (palpación pericraneal/cervical y revisión neurológica básica)",
+    "Explicación clara del diagnóstico de cefalea tensional",
+    "Prescripción analgésica adecuada y medidas no farmacológicas (higiene del sueño, pausas activas)"
+  ]
+}
