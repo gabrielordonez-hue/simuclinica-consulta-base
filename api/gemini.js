@@ -3,9 +3,12 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Método no permitido' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: 'Falta configurar GEMINI_API_KEY en Vercel.' });
+  // Lee las 5 claves separadas por coma en GEMINI_API_KEYS (o GEMINI_API_KEY como respaldo)
+  const rawKeys = process.env.GEMINI_API_KEYS || process.env.GEMINI_API_KEY || '';
+  const apiKeys = rawKeys.split(',').map(k => k.trim()).filter(Boolean);
+
+  if (apiKeys.length === 0) {
+    return res.status(500).json({ error: 'Falta configurar GEMINI_API_KEYS en Vercel.' });
   }
 
   try {
@@ -21,8 +24,12 @@ module.exports = async function handler(req, res) {
       studentInfo
     } = req.body;
 
-    const model = 'gemini-3.5-flash-lite';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    // Cascada de modelos: si el primero tiene alta demanda (503/429), salta al siguiente
+    const fallbackModels = [
+      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash-lite',
+      'gemini-3-flash'
+    ];
 
     let systemInstruction = '';
     let contents = [];
@@ -45,8 +52,8 @@ DATOS DE LA SESIÓN:
 - Fases visitadas: [${visitedPhases.join(', ')}] | Fases omitidas: [${omittedPhases.join(', ') || 'Ninguna'}]
 
 REGLAS ESTRICTAS DE EVALUACIÓN:
-1. NO asignes calificación numérica ni porcentajes (evaluación 100% formativa y cualitativa).
-2. Exprésate con amplitud y claridad docente: explica el "porqué" fisiopatológico o semiológico detrás de cada observación para que el estudiante realmente aprenda.
+1. NO asignes calificación numérica ni porcentajes (evaluación formativa y cualitativa).
+2. Exprésate con amplitud y claridad docente: explica el "porqué" fisiopatológico o semiológico detrás de cada observación para que el estudiante aprenda.
 3. ${hideSolution
   ? 'CANDADO DE SEGURIDAD ACTIVO (CIERRE ANTICIPADO / SIN RESOLUCIÓN): El estudiante finalizó la práctica anticipadamente con "caso terminado" o sin emitir diagnóstico ni tratamiento. TIENES ESTRICTAMENTE PROHIBIDO revelar cuál era el diagnóstico correcto, los antecedentes ocultos no descubiertos o el tratamiento esperado del caso. Limítate a analizar las preguntas que sí alcanzó a hacer y qué etapas quedaron pendientes.'
   : 'El estudiante completó la consulta. Evalúa a fondo la semiología, exploración, congruencia diagnóstica y plan terapéutico.'}
@@ -65,7 +72,7 @@ FORMATO DE RESPUESTA OBLIGATORIO (Markdown limpio y bien estructurado):
 (Construye una tabla Markdown con TODAS las intervenciones/preguntas realizadas por el doctor en la transcripción. Usa exactamente estas 3 columnas):
 | Intervención / Pregunta del Doctor | Valoración Clínica (¿Qué tan buena fue?) | Recomendación / Cómo mejorarla |
 | :--- | :--- | :--- |
-(En cada fila: cita brevemente lo que preguntó o indicó el estudiante; explica su utilidad semiológica o clínica —por ejemplo: Excelente pregunta dirigida, Pertinente pero incompleta, Poco específica, Adecuada— y brinda una sugerencia concreta de cómo formularla mejor o qué pregunta complementaria hacer en ese momento${hideSolution ? ', SIN revelar datos ocultos ni el diagnóstico del caso' : ''}).
+(En cada fila: cita brevemente lo que preguntó o indicó el estudiante; explica su utilidad semiológica o clínica y brinda una sugerencia concreta de cómo formularla mejor o qué pregunta complementaria hacer en ese momento${hideSolution ? ', SIN revelar datos ocultos ni el diagnóstico del caso' : ''}).
 
 ### ✅ Fortalezas y Aciertos Clínicos
 (Explicación detallada de lo que el estudiante ejecutó bien).
@@ -94,7 +101,6 @@ FORMATO DE RESPUESTA OBLIGATORIO (Markdown limpio y bien estructurado):
         }
       ];
     } else {
-      // MODO CONSULTA INTERACTIVA RÁPIDA
       systemInstruction = `Eres el motor de simulación clínica con DOS personajes:
 1. [PACIENTE]: ${caseData.paciente.nombre}, ${caseData.paciente.edad} años, ${caseData.paciente.sexo}, ocupación: ${caseData.paciente.ocupacion}. Estilo: ${caseData.paciente.estilo_comunicacion}. Estado de conciencia: ${caseData.paciente.estado_conciencia}.
 2. [ENFERMERIA]: Personal de enfermería de consulta externa. Objetivo, profesional, conciso y técnico.
@@ -125,7 +131,7 @@ REGLAS DE INTERVENCIÓN DE PERSONAJES:
 ESTADO ACTUAL DE LA CONSULTA: FASE ${currentPhase}
 - Si FASE 1 (Interrogatorio): Responde solo lo que el doctor pregunte. No menciones medicamentos ni hábitos a menos que pregunte por ellos. Si pregunta por hábitos/alimentos no listados en el JSON (ej. picante, alcohol), responde de manera coherente y breve sin inventar antecedentes graves.
 - Si FASE 2 (Exploración Física): [ENFERMERIA] entrega los signos vitales o el hallazgo físico solicitado. [PACIENTE] acompaña con su sensación física breve si corresponde.
-- Si FASE 3 (Diagnóstico y Plan): El paciente YA NO menciona síntomas nuevos ni se queja más. Escucha el diagnóstico. Si el doctor no mencionó suspender el fármaco causante (ej. ibuprofeno), pregunta brevemente: "¿Y sigo tomando lo que tomaba para mi espalda?".
+- Si FASE 3 (Diagnóstico y Plan): El paciente YA NO menciona síntomas nuevos ni se queja más. Escucha el diagnóstico. Si el doctor no mencionó suspender el fármaco causante (si aplica), pregunta brevemente si debe dejar de tomarlo.
 - Si FASE 4 (Cierre y Despedida): El doctor ya indicó el tratamiento/receta. [PACIENTE] agradece amablemente, confirma que entendió las indicaciones y se despide. Termina tu respuesta exactamente con la etiqueta: [FIN_CONSULTA]`;
 
       contents = history.map(msg => ({
@@ -134,21 +140,49 @@ ESTADO ACTUAL DE LA CONSULTA: FASE ${currentPhase}
       }));
     }
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents,
-        generationConfig: {
-          temperature: action === 'debriefing' ? 0.35 : 0.6,
-          maxOutputTokens: action === 'debriefing' ? 2500 : 200
-        }
-      })
-    });
+    const payload = {
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents,
+      generationConfig: {
+        temperature: action === 'debriefing' ? 0.35 : 0.6,
+        maxOutputTokens: action === 'debriefing' ? 2500 : 200
+      }
+    };
 
-    const data = await response.json();
+    let response;
+    let data;
+    // Selecciona un punto de partida aleatorio entre tus 5 API keys
+    const startKeyIndex = Math.floor(Math.random() * apiKeys.length);
+
+    for (let i = 0; i < fallbackModels.length; i++) {
+      const currentModel = fallbackModels[i];
+      // Si hay un reintento, además de cambiar de modelo rota a la siguiente API key del pool
+      const currentKey = apiKeys[(startKeyIndex + i) % apiKeys.length];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${currentKey}`;
+
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      data = await response.json();
+
+      if (response.ok) break;
+
+      if ([503, 429, 404].includes(response.status) && i < fallbackModels.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, 700));
+        continue;
+      }
+      break;
+    }
+
     if (!response.ok) {
+      if (response.status === 503 || response.status === 429) {
+        return res.status(response.status).json({
+          error: 'Muchos alumnos consultando al mismo instante. Espera 3 segundos y presiona Enviar nuevamente.'
+        });
+      }
       return res.status(response.status).json({ error: data.error?.message || 'Error en Gemini API' });
     }
 
