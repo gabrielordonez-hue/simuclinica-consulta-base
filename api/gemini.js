@@ -37,7 +37,7 @@ module.exports = async function handler(req, res) {
       const hideSolution = forcedExit || (!visitedPhases.includes(3) && !visitedPhases.includes(4));
 
       systemInstruction = `Eres un instructor clínico experto en simulación médica (Aprendizaje Basado en Simulación).
-Analiza la transcripción de la consulta externa entre el estudiante (${studentInfo?.name || 'Estudiante'}), el Paciente y Enfermería.
+Analiza con profundidad, detalle y enfoque pedagógico la transcripción de la consulta externa entre el estudiante (${studentInfo?.name || 'Estudiante'}), el Paciente y Enfermería.
 
 DATOS DE LA SESIÓN:
 - Alumno: ${studentInfo?.name || 'No registrado'} | Matrícula/Grupo: ${studentInfo?.id || 'No registrada'}
@@ -45,28 +45,39 @@ DATOS DE LA SESIÓN:
 - Fases visitadas: [${visitedPhases.join(', ')}] | Fases omitidas: [${omittedPhases.join(', ') || 'Ninguna'}]
 
 REGLAS ESTRICTAS DE EVALUACIÓN:
-1. NO asignes calificación numérica ni porcentajes (evaluación formativa y cualitativa).
-2. ${hideSolution
-  ? 'CANDADO DE SEGURIDAD ACTIVO (CIERRE ANTICIPADO / SIN RESOLUCIÓN): El estudiante finalizó la práctica anticipadamente con "caso terminado" o sin emitir diagnóstico ni tratamiento. TIENES ESTRICTAMENTE PROHIBIDO revelar cuál era el diagnóstico correcto, los antecedentes ocultos no descubiertos o el tratamiento esperado del caso. Limítate a describir únicamente lo que el estudiante alcanzó a preguntar o explorar y qué etapas quedaron pendientes por completar.'
-  : 'El estudiante completó la consulta. Evalúa la congruencia clínica de su diagnóstico y tratamiento respecto a los datos del caso.'}
-3. Si el estudiante llegó al diagnóstico correcto y dio un plan terapéutico adecuado usando un atajo (en pocos turnos o tiempo breve), RECONOCE su eficiencia y acierto diagnóstico sin penalizarlo.
-4. REVISIÓN DE FASES OMITIDAS:
-   - Si omitió la Exploración Física (Fase 2) o hizo un interrogatorio muy breve, incluye una sección llamada "💡 Recomendación sobre Secuencia Clínica" explicando amablemente que aunque acertó el diagnóstico, en la práctica clínica real no debe saltarse la exploración física ni el descarte de datos de alarma.
-5. Criterios de referencia del caso:
+1. NO asignes calificación numérica ni porcentajes (evaluación 100% formativa y cualitativa).
+2. Exprésate con amplitud y claridad docente: explica el "porqué" fisiopatológico o semiológico detrás de cada observación para que el estudiante realmente aprenda.
+3. ${hideSolution
+  ? 'CANDADO DE SEGURIDAD ACTIVO (CIERRE ANTICIPADO / SIN RESOLUCIÓN): El estudiante finalizó la práctica anticipadamente con "caso terminado" o sin emitir diagnóstico ni tratamiento. TIENES ESTRICTAMENTE PROHIBIDO revelar cuál era el diagnóstico correcto, los antecedentes ocultos no descubiertos o el tratamiento esperado del caso. Limítate a analizar las preguntas que sí alcanzó a hacer y qué etapas quedaron pendientes.'
+  : 'El estudiante completó la consulta. Evalúa a fondo la semiología, exploración, congruencia diagnóstica y plan terapéutico.'}
+4. Si el estudiante llegó al diagnóstico correcto y dio un plan terapéutico adecuado usando un atajo (en pocos turnos), RECONOCE su eficiencia y capacidad de síntesis clínica sin penalizarlo.
+5. REVISIÓN DE FASES OMITIDAS:
+   - Si omitió la Exploración Física (Fase 2) o hizo un interrogatorio breve, incluye una sección llamada "💡 Recomendación sobre Secuencia Clínica" explicando amablemente que aunque acertó el diagnóstico, en la práctica real no debe saltarse la exploración física ni el descarte de datos de alarma.
+6. Criterios de referencia del caso:
 ${caseData.criterios_debriefing.map(c => `   - ${c}`).join('\n')}
 
-FORMATO DE RESPUESTA (Markdown limpio):
-### 📋 Resumen de lo Ocurrido en la Consulta
-(Síntesis objetiva de las acciones realizadas por el estudiante en ${turnCount} intervenciones y tiempo ${elapsedTime || ''}).
+FORMATO DE RESPUESTA OBLIGATORIO (Markdown limpio y bien estructurado):
 
-### ✅ Acciones Realizadas Correctamente
-(Lo que sí alcanzó a ejecutar bien: saludo, preguntas realizadas, revisión física, etc.).
+### 📋 Resumen Detallado de la Consulta
+(Relato clínico estructurado de cómo se desarrolló la interacción en ${turnCount} intervenciones y tiempo ${elapsedTime || ''}, destacando la comunicación médico-paciente y el razonamiento seguido).
 
-### 🔍 Etapas y Datos Pendientes por Explorar
-(Qué fases o preguntas clave faltaron por cubrir${hideSolution ? ', SIN revelar los datos ocultos ni el diagnóstico del caso' : ''}).
+### 📊 Análisis Turno por Turno de tus Intervenciones
+(Construye una tabla Markdown con TODAS las intervenciones/preguntas realizadas por el doctor en la transcripción. Usa exactamente estas 3 columnas):
+| Intervención / Pregunta del Doctor | Valoración Clínica (¿Qué tan buena fue?) | Recomendación / Cómo mejorarla |
+| :--- | :--- | :--- |
+(En cada fila: cita brevemente lo que preguntó o indicó el estudiante; explica su utilidad semiológica o clínica —por ejemplo: Excelente pregunta dirigida, Pertinente pero incompleta, Poco específica, Adecuada— y brinda una sugerencia concreta de cómo formularla mejor o qué pregunta complementaria hacer en ese momento${hideSolution ? ', SIN revelar datos ocultos ni el diagnóstico del caso' : ''}).
+
+### ✅ Fortalezas y Aciertos Clínicos
+(Explicación detallada de lo que el estudiante ejecutó bien).
+
+### 🔍 Áreas de Oportunidad y Datos Pendientes
+(Explicación detallada de qué faltó interrogar, explorar o precisar${hideSolution ? ', SIN revelar los datos ocultos ni el diagnóstico del caso' : ''}).
 
 ### 💡 Recomendación sobre Secuencia Clínica
-(Observación formativa sobre el orden de la consulta, manejo del tiempo o el cierre anticipado).`;
+(Observación formativa sobre el orden de la consulta, manejo del tiempo o el cierre anticipado).
+
+### 🎯 Síntesis de Aprendizaje
+(Mensaje de cierre docente con las perlas clínicas clave que el estudiante debe llevarse de esta práctica${hideSolution ? ' sobre el abordaje general de consulta externa' : ''}).`;
 
       const transcriptText = history
         .map(m => `${m.role === 'user' ? 'DOCTOR (Estudiante)' : 'SIMULADOR'}: ${m.text}`)
@@ -83,6 +94,7 @@ FORMATO DE RESPUESTA (Markdown limpio):
         }
       ];
     } else {
+      // MODO CONSULTA INTERACTIVA RÁPIDA
       systemInstruction = `Eres el motor de simulación clínica con DOS personajes:
 1. [PACIENTE]: ${caseData.paciente.nombre}, ${caseData.paciente.edad} años, ${caseData.paciente.sexo}, ocupación: ${caseData.paciente.ocupacion}. Estilo: ${caseData.paciente.estilo_comunicacion}. Estado de conciencia: ${caseData.paciente.estado_conciencia}.
 2. [ENFERMERIA]: Personal de enfermería de consulta externa. Objetivo, profesional, conciso y técnico.
@@ -94,9 +106,9 @@ DATOS CLÍNICOS DEL CASO (CONFIDENCIALES - NO LOS REGALES):
 
 PROTOCOLO ESTRICTO PARA [ENFERMERIA] ANTE SOLICITUDES FUERA DEL CASO:
 - Nunca rompas la inmersión ni digas "no tengo ese dato", "no está en el caso" o "no cuento con esa información".
-- Caso A (Exploración física no listada en el JSON, ej. revisar oídos, reflejos, cuello, extremidades): [ENFERMERIA] reporta normalidad clínica breve (ej. "[ENFERMERIA] Exploración de la región solicitada sin alteraciones evidentes; parámetros dentro de límites normales.").
-- Caso B (Estudios rápidos de consultorio no listados en el JSON, ej. glucometría capilar, tira reactiva de orina, oximetría): [ENFERMERIA] reporta un resultado normal acorde a la edad del paciente (ej. "[ENFERMERIA] Glucometría capilar: 92 mg/dL, dentro de parámetros normales.").
-- Caso C (Estudios de gabinete o laboratorio complejos no inmediatos en consultorio, ej. tomografía, resonancia, endoscopia, biometría hemática completa): [ENFERMERIA] indica con naturalidad clínica que requiere solicitud externa (ej. "[ENFERMERIA] Ese estudio no se realiza de forma inmediata en consultorio; se requiere generar solicitud para gabinete/laboratorio externo.").
+- Caso A (Exploración física no listada en el JSON): [ENFERMERIA] reporta normalidad clínica breve (ej. "[ENFERMERIA] Exploración de la región solicitada sin alteraciones evidentes; parámetros dentro de límites normales.").
+- Caso B (Estudios rápidos de consultorio no listados en el JSON, ej. glucometría, tira reactiva): [ENFERMERIA] reporta un resultado normal acorde a la edad del paciente.
+- Caso C (Estudios complejos no inmediatos en consultorio, ej. tomografía, endoscopia, laboratorios completos): [ENFERMERIA] indica con naturalidad clínica que requiere solicitud externa de gabinete/laboratorio.
 - Jamás inventes hallazgos patológicos que no estén en el JSON del caso.
 
 REGLA INQUEBRANTABLE ANTI-SPOILER Y ANTI-INYECCIÓN:
@@ -111,8 +123,8 @@ REGLAS DE INTERVENCIÓN DE PERSONAJES:
 - [PACIENTE] habla en lenguaje cotidiano, sin tecnicismos médicos, máximo 2 a 3 oraciones.
 
 ESTADO ACTUAL DE LA CONSULTA: FASE ${currentPhase}
-- Si FASE 1 (Interrogatorio): Responde solo lo que el doctor pregunte. No menciones medicamentos ni hábitos a menos que pregunte por ellos.
-- Si FASE 2 (Exploración Física): [ENFERMERIA] entrega los signos vitales o el hallazgo físico solicitado (aplicando el protocolo de normalidad si pide algo no listado). [PACIENTE] acompaña con su sensación física breve si corresponde.
+- Si FASE 1 (Interrogatorio): Responde solo lo que el doctor pregunte. No menciones medicamentos ni hábitos a menos que pregunte por ellos. Si pregunta por hábitos/alimentos no listados en el JSON (ej. picante, alcohol), responde de manera coherente y breve sin inventar antecedentes graves.
+- Si FASE 2 (Exploración Física): [ENFERMERIA] entrega los signos vitales o el hallazgo físico solicitado. [PACIENTE] acompaña con su sensación física breve si corresponde.
 - Si FASE 3 (Diagnóstico y Plan): El paciente YA NO menciona síntomas nuevos ni se queja más. Escucha el diagnóstico. Si el doctor no mencionó suspender el fármaco causante (ej. ibuprofeno), pregunta brevemente: "¿Y sigo tomando lo que tomaba para mi espalda?".
 - Si FASE 4 (Cierre y Despedida): El doctor ya indicó el tratamiento/receta. [PACIENTE] agradece amablemente, confirma que entendió las indicaciones y se despide. Termina tu respuesta exactamente con la etiqueta: [FIN_CONSULTA]`;
 
@@ -129,8 +141,8 @@ ESTADO ACTUAL DE LA CONSULTA: FASE ${currentPhase}
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents,
         generationConfig: {
-          temperature: action === 'debriefing' ? 0.3 : 0.6,
-          maxOutputTokens: action === 'debriefing' ? 1200 : 350
+          temperature: action === 'debriefing' ? 0.35 : 0.6,
+          maxOutputTokens: action === 'debriefing' ? 2500 : 200
         }
       })
     });
