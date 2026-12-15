@@ -1,6 +1,6 @@
 {
   "id": "CONS-EXT-001",
-  "titulo": "Consulta Externa - Epigastralgia / Dispepsia",
+  "titulo": "Caso 01 - Carlos Mendoza",
   "configuracion_flujo": {
     "max_turnos_sugeridos": 18,
     "palabras_clave_transicion": {
