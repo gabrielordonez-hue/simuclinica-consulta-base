@@ -24,11 +24,12 @@ module.exports = async function handler(req, res) {
       studentInfo
     } = req.body;
 
-    // Cascada de modelos: si el primero tiene alta demanda (503/429), salta al siguiente
+   // Cascada de modelos validados en v1beta
     const fallbackModels = [
       'gemini-3.5-flash-lite',
       'gemini-2.5-flash-lite',
-      'gemini-3-flash'
+      'gemini-2.5-flash',
+      'gemini-3-flash-preview'
     ];
 
     let systemInstruction = '';
