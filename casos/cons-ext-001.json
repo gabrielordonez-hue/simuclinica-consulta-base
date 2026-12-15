@@ -1,0 +1,43 @@
+{
+  "id": "CONS-EXT-001",
+  "titulo": "Consulta Externa - Epigastralgia / Dispepsia",
+  "configuracion_flujo": {
+    "max_turnos_sugeridos": 18,
+    "palabras_clave_transicion": {
+      "a_exploracion": ["revisar", "explorar", "exploracion", "signos vitales", "palpar", "auscultar", "checar", "camilla", "presion", "temperatura", "enfermeria", "glucometria", "electrocardiograma"],
+      "a_diagnostico": ["diagnostico es", "mi diagnostico", "lo que tiene es", "usted tiene", "padecimiento es", "parece ser", "impresion diagnostica", "se trata de"],
+      "a_cierre_receta": ["recetar", "recetare", "voy a recetar", "le voy a dar", "le indicare", "va a tomar", "se tomara", "tomara", "cada 8", "cada 12", "cada 24", "por dias", "tratamiento sera", "indicaremos"]
+    }
+  },
+  "paciente": {
+    "nombre": "Carlos Mendoza",
+    "edad": 42,
+    "sexo": "Masculino",
+    "ocupacion": "Contador",
+    "estado_conciencia": "Alerta, orientado, cooperador",
+    "estilo_comunicacion": "Cotidiano, respuestas breves (máximo 2-3 oraciones), sin tecnicismos médicos."
+  },
+  "motivo_consulta": "Buenas tardes doctor. Vengo porque traigo un ardor en la boca del estómago desde hace como tres semanas y ya no se me quita.",
+  "datos_clinicos": {
+    "interrogatorio": {
+      "padecimiento_actual": "Ardor tipo quemazón en el epigastrio que aparece unas 2 horas después de comer y a veces lo despierta en la madrugada. Mejora un rato al comer o tomar antiácidos de farmacia (Melox). Niega vómito con sangre, heces negras o pérdida de peso.",
+      "antecedentes_personales": "Toma ibuprofeno 400 mg casi diario desde hace un mes por dolor de espalda. Toma 3 tazas de café al día y fuma 5 cigarros diarios. Niega alergias.",
+      "antecedentes_familiares": "Padre hipertenso."
+    },
+    "exploracion_fisica": {
+      "signos_vitales": "TA 124/78 mmHg, FC 76 lpm, FR 16 rpm, Temp 36.6 °C, SatO2 98%",
+      "aspecto_general": "Buen estado general, bien hidratado, sin palidez.",
+      "abdomen": "Blando, depresible, dolor leve a la palpación profunda en epigastrio, sin rebote ni resistencia muscular, peristalsis normal.",
+      "torax_cardiopulmonar": "Ruidos cardíacos rítmicos sin soplos, campos pulmonares limpios y bien ventilados."
+    }
+  },
+  "criterios_debriefing": [
+    "Saludo, presentación y establecimiento de relación médico-paciente",
+    "Semiología del dolor (ubicación, tipo, horario, relación con alimentos, agravantes y atenuantes)",
+    "Interrogatorio de factores de riesgo (ingesta de AINEs/ibuprofeno, café, tabaco)",
+    "Descarte de datos de alarma (hematemesis, melena, pérdida de peso)",
+    "Solicitud de signos vitales y exploración física abdominal dirigida",
+    "Comunicación clara del diagnóstico y suspensión explícita del ibuprofeno",
+    "Prescripción farmacológica con posología clara y medidas higiénico-dietéticas"
+  ]
+}
